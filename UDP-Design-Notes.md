@@ -54,3 +54,18 @@ The following patterns don't make sense for multicast:
 A question is how much do we want to have the protocols be aware of whether the transports underneath are multicast.
 
 I think we need this.  Basically we don't want to have the protocol sending a multicast message to every peer.  Instead we only want it to go to peers that exist in unicast mode only.
+
+## Message size limitations
+
+UDP has a maximum message size of 64K (including headers) based on IP header payload limitations.  (Under IPv6 there is a way to send larger messages, but that has gotten almost zero adoption, and we should not rely on it.)
+
+Additionally message fragmentation and reassembly is particularly painful.  So much so that IPv6 basically made it almost impossible to use.  UDP lacks the safeguards to reasonably handle retries, which means that fragmentation reassembly is likely to be problematic for many implementations.
+
+We *could* implement another streaming layer on top, such as KCP or QUIC, but that seems to defeat some of the purpose of UDP, and would not coexist well with multicast at all.
+
+Thus, we propose a simple solution -- 
+
+1. Maximum message size of ~64KB.  We can return an "error" to the caller if they try to send too large, or we can just silently drop.  (Or drop it, but log that we did.)
+2. Reassembly dependent upon the underlying OS.
+3. Expose some form of option to send with DO NOT FRAGMENT bit set.
+4. Strongly recommend in documentation that UDP messages be limited to layer 2 maximum frame size (typically 1500 for Ethernet, but in some cases smaller ... IPv6 says 1280 is the minimum... and sometimes larger on networks with jumbo frames, but rarely over 9000.)
